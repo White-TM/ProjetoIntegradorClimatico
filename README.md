@@ -1,4 +1,4 @@
-# Observatório Climático Local — Cândido Mota/SP
+# Observatório Climático Local — Cândido Mota/SP [ CONCLUÍDO ]
 
 Projeto extensionista focado na coleta, tratamento, armazenamento e análise inicial de dados meteorológicos históricos para apoio à tomada de decisão na agricultura familiar e horticultura de Cândido Mota/SP.
 
@@ -41,3 +41,7 @@ Projeto extensionista focado na coleta, tratamento, armazenamento e análise ini
 ## Recorte e Limitações
 - **Localidade:** Cândido Mota, SP (`-22.7464`, `-50.3869`) | **Período:** `01/10/2026` a `30/10/2026` (30 dias).
 - **Limitações:** Dados provenientes de modelos de reanálise em grade espacial (não substituem estações meteorológicas locais na propriedade) e representam diagnóstico histórico retrospectivo, sem caráter de previsão do tempo.
+pip install -r requirements.txt
+python coleta.py
+python banco.py
+streamlit run app.py
