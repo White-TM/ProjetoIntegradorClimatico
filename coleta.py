@@ -1,55 +1,60 @@
-import json
 from datetime import datetime, timezone
+import json
 from pathlib import Path
 import requests
 
-# --- PARÂMETROS DO RECORTE ---
-LOCALIDADE = "Cândido Mota, SP"
+CIDADE = "Cândido Mota"
+UF = "SP"
 LATITUDE = -22.7464
 LONGITUDE = -50.3869
 DATA_INICIO = "2026-10-01"
-DATA_FIM = "2026-10-30"  # 30 dias consecutivos
-TIMEZONE = "America/Sao_Paulo"
-VARIAVEIS = ["temperature_2m_min", "temperature_2m_max", "precipitation_sum"]
+DATA_FIM = "2026-10-30"
+FUSO_HORARIO = "America/Sao_Paulo"
 
 URL_API = "https://archive-api.open-meteo.com/v1/archive"
-PASTA_DADOS = Path("dados")
-ARQUIVO_JSON = PASTA_DADOS / "raw_open_meteo.json"
+PARAMETROS = {
+    "latitude": LATITUDE,
+    "longitude": LONGITUDE,
+    "start_date": DATA_INICIO,
+    "end_date": DATA_FIM,
+    "daily": [
+        "temperature_2m_min",
+        "temperature_2m_max",
+        "precipitation_sum",
+        "et0_fao_evapotranspiration",
+    ],
+    "timezone": FUSO_HORARIO,
+}
 
 
-def coletar_dados():
-    PASTA_DADOS.mkdir(parents=True, exist_ok=True)
+def executar_coleta() -> None:
+    pasta_dados = Path("dados")
+    pasta_dados.mkdir(parents=True, exist_ok=True)
 
-    params = {
-        "latitude": LATITUDE,
-        "longitude": LONGITUDE,
-        "start_date": DATA_INICIO,
-        "end_date": DATA_FIM,
-        "daily": ",".join(VARIAVEIS),
-        "timezone": TIMEZONE,
-    }
-
-    print(f"Iniciando coleta para {LOCALIDADE} ({DATA_INICIO} a {DATA_FIM})...")
-    resposta = requests.get(URL_API, params=params, timeout=30)
+    resposta = requests.get(URL_API, params=PARAMETROS, timeout=30)
     resposta.raise_for_status()
 
-    dados_brutos = resposta.json()
-
-    # Preserva a resposta original da API com metadados da coleta
-    payload_preservado = {
-        "metadados_coleta": {
-            "localidade": LOCALIDADE,
-            "data_hora_coleta_utc": datetime.now(timezone.utc).isoformat(),
-            "url_requisitada": resposta.url,
+    pacote_bruto = {
+        "metadados": {
+            "cidade": CIDADE,
+            "uf": UF,
+            "latitude": LATITUDE,
+            "longitude": LONGITUDE,
+            "data_inicio": DATA_INICIO,
+            "data_fim": DATA_FIM,
+            "fuso_horario": FUSO_HORARIO,
+            "uri_requisicao": resposta.url,
+            "coletado_em_utc": datetime.now(timezone.utc).isoformat(),
         },
-        "resposta_api": dados_brutos,
+        "dados_brutos": resposta.json(),
     }
 
-    with open(ARQUIVO_JSON, "w", encoding="utf-8") as f:
-        json.dump(payload_preservado, f, ensure_ascii=False, indent=2)
+    caminho_json = pasta_dados / "raw_open_meteo.json"
+    with caminho_json.open("w", encoding="utf-8") as arquivo:
+        json.dump(pacote_bruto, arquivo, ensure_ascii=False, indent=2)
 
-    print(f"Coleta concluída! JSON original salvo em: {ARQUIVO_JSON}")
+    print(f"[OK] Coleta concluída com rastreabilidade em: {caminho_json}")
 
 
 if __name__ == "__main__":
-    coletar_dados()
+    executar_coleta()
