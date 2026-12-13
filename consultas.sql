@@ -1,47 +1,31 @@
--- ============================================================================
--- CONSULTA 1 (KPI 1: Índice de Estresse Térmico e Amplitude Média)
--- Pergunta: Qual foi a temperatura máxima média, a amplitude térmica média e
--- quantos dias ultrapassaram 32 °C (risco de estresse térmico para cultivos)?
--- ============================================================================
+-- Consulta Consolidada dos Indicadores (KPIs) — Cândido Mota/SP (Outubro/2026)
 SELECT
-    localidade,
-    COUNT(*) AS total_dias_analisados,
-    ROUND(AVG(temp_max_c), 2) AS media_temp_max_c,
-    ROUND(AVG(temp_min_c), 2) AS media_temp_min_c,
+    cidade,
+    uf,
+    COUNT(*) AS total_dias,
+    ROUND(AVG(temp_max_c), 2) AS temp_max_media_c,
+    ROUND(AVG(temp_min_c), 2) AS temp_min_media_c,
     ROUND(AVG(temp_max_c - temp_min_c), 2) AS amplitude_termica_media_c,
-    SUM(CASE WHEN temp_max_c > 32.0 THEN 1 ELSE 0 END) AS dias_acima_32c
-FROM clima_diario
-GROUP BY localidade;
-
--- ============================================================================
--- CONSULTA 2 (KPI 2: Volume Pluviométrico Acumulado e Frequência de Chuva)
--- Pergunta: Qual foi o volume total de precipitação no período e em quantos
--- dias houve chuva relevante (>= 1,0 mm) para manejo agrícola?
--- ============================================================================
-SELECT
-    localidade,
+    COUNT(CASE WHEN temp_max_c > 32.0 THEN 1 END) AS dias_acima_32c,
     ROUND(SUM(precipitacao_mm), 2) AS precipitacao_total_mm,
+    ROUND(SUM(et0_mm), 2) AS et0_total_mm,
+    ROUND(SUM(precipitacao_mm - et0_mm), 2) AS balanco_hidrico_simples_mm,
     ROUND(MAX(precipitacao_mm), 2) AS maior_chuva_diaria_mm,
-    SUM(CASE WHEN precipitacao_mm >= 1.0 THEN 1 ELSE 0 END) AS dias_com_chuva_relevante,
-    ROUND(
-        100.0 * SUM(CASE WHEN precipitacao_mm >= 1.0 THEN 1 ELSE 0 END) / COUNT(*),
-        1
-    ) AS percentual_dias_chuvosos
+    COUNT(CASE WHEN precipitacao_mm >= 1.0 THEN 1 END) AS dias_chuva_relevante,
+    ROUND(100.0 * COUNT(CASE WHEN precipitacao_mm >= 1.0 THEN 1 END) / COUNT(*), 1) AS perc_dias_chuvosos,
+    COUNT(CASE WHEN temp_max_c >= 30.0 AND precipitacao_mm < 1.0 THEN 1 END) AS dias_calor_seco
 FROM clima_diario
-GROUP BY localidade;
+GROUP BY cidade, uf;
 
--- ============================================================================
--- CONSULTA 3 (KPI 3: Identificação de Janelas Críticas de Calor Seco)
--- Pergunta: Quais datas específicas apresentaram combinação crítica de calor
--- elevado (temp_max_c >= 30 °C) sem precipitação (precipitacao_mm = 0)?
--- ============================================================================
+-- Detalhamento dos dias críticos de calor seco (temp_max_c >= 30.0 °C e precipitacao_mm < 1.0 mm)
 SELECT
+    cidade,
+    uf,
     data,
-    temp_min_c,
     temp_max_c,
-    ROUND(temp_max_c - temp_min_c, 2) AS amplitude_dia_c,
-    precipitacao_mm
+    precipitacao_mm,
+    et0_mm
 FROM clima_diario
 WHERE temp_max_c >= 30.0
-  AND precipitacao_mm = 0.0
-ORDER BY temp_max_c DESC, data ASC;
+  AND precipitacao_mm < 1.0
+ORDER BY data ASC;
