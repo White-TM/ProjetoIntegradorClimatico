@@ -15,7 +15,7 @@ CAMINHO_DB = Path("dados/clima_local.duckdb")
 @st.cache_data
 def carregar_dados() -> pd.DataFrame:
     if not CAMINHO_DB.exists():
-        st.error("Banco de dados 'dados/clima_local.duckdb' não encontrado. Execute coleta.py e banco.py primeiro.")
+        st.error("Banco 'dados/clima_local.duckdb' não encontrado. Execute coleta.py e banco.py primeiro.")
         st.stop()
     con = duckdb.connect(str(CAMINHO_DB), read_only=True)
     df = con.sql("SELECT * FROM clima_diario ORDER BY data ASC;").df()
@@ -26,11 +26,10 @@ def carregar_dados() -> pd.DataFrame:
 
 df = carregar_dados()
 
-# --- CABEÇALHO E FILTRO ---
 st.title("🌦️ Observatório Climático Local — Cândido Mota/SP")
 st.caption(
-    f"Coordenadas: Latitude {df['latitude'].iloc[0]} | Longitude {df['longitude'].iloc[0]} | "
-    "Apoio à Agricultura Familiar e Pequenos Produtores Rurais"
+    f"Município: {df['cidade'].iloc[0]}/{df['uf'].iloc[0]} | "
+    f"Latitude {df['latitude'].iloc[0]} | Longitude {df['longitude'].iloc[0]}"
 )
 
 data_min = df["data"].min()
@@ -46,9 +45,11 @@ with st.sidebar:
     )
     st.markdown("---")
     st.info(
-        "**Nota Metodológica:** Os dados apresentados provêm de modelos de reanálise "
-        "da API Histórica Open-Meteo e representam diagnóstico histórico retrospectivo, "
-        "não substituindo previsão do tempo."
+        "**Referência Climatológica (Outubro — ERA5):**\n\n"
+        "- Precipitação normal: **~139,0 mm**\n"
+        "- Temp. máxima normal: **~29,2 °C**\n\n"
+        "Os dados exibidos têm caráter exclusivamente descritivo e histórico, "
+        "não substituindo previsão meteorológica nem assistência agronômica."
     )
 
 if isinstance(intervalo, tuple) and len(intervalo) == 2:
@@ -59,68 +60,62 @@ else:
 st.markdown(f"**Período exibido:** `{df_filtrado['data'].min()}` a `{df_filtrado['data'].max()}` ({len(df_filtrado)} dias)")
 st.markdown("---")
 
-# --- 3 INDICADORES (KPIs) ---
+# --- CARTÕES COM EXATAMENTE UM NÚMERO POR CARTÃO ---
 media_max = df_filtrado["temp_max_c"].mean()
-amplitude_media = (df_filtrado["temp_max_c"] - df_filtrado["temp_min_c"]).mean()
-dias_acima_32 = int((df_filtrado["temp_max_c"] > 32.0).sum())
-
 chuva_total = df_filtrado["precipitacao_mm"].sum()
-dias_chuvosos = int((df_filtrado["precipitacao_mm"] >= 1.0).sum())
-perc_chuvosos = (dias_chuvosos / len(df_filtrado) * 100.0) if len(df_filtrado) > 0 else 0.0
-
+et0_total = df_filtrado["et0_mm"].sum()
 dias_calor_seco = int(
-    ((df_filtrado["temp_max_c"] >= 30.0) & (df_filtrado["precipitacao_mm"] == 0.0)).sum()
+    ((df_filtrado["temp_max_c"] >= 30.0) & (df_filtrado["precipitacao_mm"] < 1.0)).sum()
 )
 
-col1, col2, col3 = st.columns(3)
-with col1:
+c1, c2, c3, c4 = st.columns(4)
+with c1:
     st.metric(
-        label="KPI 1: Temperatura Máxima Média",
+        label="Temp. Máxima Média (Normal: ~29,2 °C)",
         value=f"{media_max:.2f} °C" if pd.notna(media_max) else "N/D",
-        delta=f"Amplitude média: {amplitude_media:.2f} °C | {dias_acima_32} dia(s) > 32 °C",
-        delta_color="off",
     )
-with col2:
+with c2:
     st.metric(
-        label="KPI 2: Precipitação Acumulada",
+        label="Precipitação Acumulada (Normal: ~139 mm)",
         value=f"{chuva_total:.1f} mm" if pd.notna(chuva_total) else "N/D",
-        delta=f"{dias_chuvosos} dia(s) com chuva >= 1 mm ({perc_chuvosos:.1f}%)",
-        delta_color="off",
     )
-with col3:
+with c3:
     st.metric(
-        label="KPI 3: Dias Críticos de Calor Seco",
+        label="Evapotranspiração Acumulada (ET0)",
+        value=f"{et0_total:.1f} mm" if pd.notna(et0_total) else "N/D",
+    )
+with c4:
+    st.metric(
+        label="Dias de Calor Seco (≥30 °C e <1 mm)",
         value=f"{dias_calor_seco} dia(s)",
-        delta="Critério: Temp. Máx. >= 30 °C e Chuva = 0 mm",
-        delta_color="off",
     )
 
 st.markdown("---")
 
-# --- 2 GRÁFICOS ---
+# --- GRÁFICOS DIÁRIOS ---
 graf1, graf2 = st.columns(2)
 
 with graf1:
-    st.subheader("Gráfico 1: Temperatura Mínima e Máxima Diária (°C)")
+    st.subheader("Temperatura Mínima e Máxima Diária (°C)")
     df_temp = df_filtrado.set_index("data")[["temp_min_c", "temp_max_c"]].rename(
         columns={"temp_min_c": "Temp. Mínima (°C)", "temp_max_c": "Temp. Máxima (°C)"}
     )
     st.line_chart(df_temp)
 
 with graf2:
-    st.subheader("Gráfico 2: Precipitação Diária Acumulada (mm)")
-    df_chuva = df_filtrado.set_index("data")[["precipitacao_mm"]].rename(
-        columns={"precipitacao_mm": "Precipitação (mm)"}
+    st.subheader("Precipitação Diária e Evapotranspiração ET0 (mm)")
+    df_hidrico = df_filtrado.set_index("data")[["precipitacao_mm", "et0_mm"]].rename(
+        columns={"precipitacao_mm": "Precipitação (mm)", "et0_mm": "ET0 (mm)"}
     )
-    st.bar_chart(df_chuva)
+    st.bar_chart(df_hidrico)
 
-# --- TABELA DE REGISTROS E RODAPÉ ---
-st.subheader("Tabela de Consulta: Registros Diários (clima_diario)")
+# --- TABELA DE REGISTROS ---
+st.subheader("Registros Diários Auditados (clima_diario)")
 st.dataframe(df_filtrado, use_container_width=True, hide_index=True)
 
 st.caption(
-    "**Fonte:** API Histórica Open-Meteo (`archive-api.open-meteo.com`) | "
-    "**Unidades:** Temperatura em graus Celsius (°C) e Precipitação em milímetros (mm) | "
-    "**Limitações:** Dados em grade de reanálise atmosférica (não correspondem a estação física na propriedade); "
-    "recorte pontual de 30 dias sem caráter de tendência climática de longo prazo ou previsão meteorológica."
+    "**Fonte:** API Histórica Open-Meteo (Reanálise ERA5) | "
+    "**Unidades:** Temperatura (°C), Precipitação e ET0 (mm) | "
+    "**Limitações:** Dados em grade espacial (não correspondem a estação física instalada na propriedade); "
+    "diagnóstico histórico descritivo de 30 dias sem caráter prescritivo ou de previsão do tempo."
 )
