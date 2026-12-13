@@ -1,47 +1,63 @@
-# Observatório Climático Local — Cândido Mota/SP [ CONCLUÍDO ]
+# Observatório Climático Local — Cândido Mota/SP
 
-Projeto extensionista focado na coleta, tratamento, armazenamento e análise inicial de dados meteorológicos históricos para apoio à tomada de decisão na agricultura familiar e horticultura de Cândido Mota/SP.
+Projeto Integrador / Extensionista voltado à coleta, auditoria de qualidade, armazenamento relacional em DuckDB e visualização interativa em Streamlit de dados meteorológicos históricos para apoio descritivo à agricultura familiar em Cândido Mota/SP.
 
-## Objetivo e Público-Alvo
-- **Objetivo:** Consolidar uma base histórica confiável de 30 dias para identificar padrões de estresse térmico, regime de chuvas e janelas críticas de calor seco, oferecendo subsídios técnicos para o manejo preventivo de lavouras e planejamento de irrigação.
-- **Público-alvo:** Pequenos produtores rurais, agricultores familiares e horticultores do município de Cândido Mota/SP.
+## Objetivo, Público-Alvo e Recorte
+- **Objetivo:** Disponibilizar um histórico meteorológico auditado e contextualizado frente à normal climatológica local, sem recomendações prescritivas automatizadas.
+- **Público-alvo:** Agricultores familiares, pequenos produtores rurais e horticultores de Cândido Mota/SP.
+- **Localidade:** Cândido Mota/SP (`cidade = 'Cândido Mota'`, `uf = 'SP'`, Latitude `-22.7464`, Longitude `-50.3869`, Fuso `America/Sao_Paulo`).
+- **Período:** `01/10/2026` a `30/10/2026` (30 dias consecutivos).
+- **Variáveis:** `temperature_2m_min` (`temp_min_c`), `temperature_2m_max` (`temp_max_c`), `precipitation_sum` (`precipitacao_mm`) e `et0_fao_evapotranspiration` (`et0_mm`).
 
-## Fonte, Localidade, Período e Variáveis
-- **Fonte dos dados:** API Histórica Open-Meteo (`https://archive-api.open-meteo.com/v1/archive`), baseada em modelos de reanálise meteorológica.
-- **Localidade:** Cândido Mota, SP (Latitude: `-22.7464`, Longitude: `-50.3869`, Fuso horário: `America/Sao_Paulo`).
-- **Período analisado:** `2026-10-01` a `2026-10-30` (30 dias consecutivos).
-- **Variáveis coletadas:**
-  - `temperature_2m_min`: Temperatura mínima diária a 2 metros (°C).
-  - `temperature_2m_max`: Temperatura máxima diária a 2 metros (°C).
-  - `precipitation_sum`: Precipitação diária acumulada (mm).
-
-## Estrutura dos Arquivos
+## Estrutura Real do Repositório
 ```text
+ProjetoIntegradorClimatico/
 ├── dados/
-│   ├── raw_open_meteo.json       # Resposta original da API preservada
-│   └── clima_local.duckdb        # Banco de dados analítico DuckDB
-├── docs/
-│   └── escopo-1/
-│       └── AE2/
-│           └── relatorio_ae2.pdf # Relatório técnico e analítico (AE2)
-├── .gitignore                    # Arquivos e pastas ignorados no versionamento
-├── README.md                     # Documentação do projeto
-├── requirements.txt              # Dependências Python
-├── coleta.py                     # Script de extração via API e salvamento do JSON
-├── banco.py                      # Script de tratamento (pandas) e carga no DuckDB
-└── consultas.sql                 # Consultas SQL dos indicadores/KPIs
+│   ├── clima_local.duckdb
+│   └── raw_open_meteo.json
+├── escopo/
+│   ├── Diagrama_Lógico.jpeg
+│   ├── Wireframe_Dashboard.jpeg
+│   └── relatório.pdf
+├── .gitignore
+├── README.md
+├── app.py
+├── banco.py
+├── coleta.py
+├── consultas.sql
+└── requirements.txt
+```
 
-## Arquitetura e Tecnologias Planejadas
-- **Fonte:** API Histórica Open-Meteo (`https://archive-api.open-meteo.com/v1/archive`)
-- **Coleta:** Python + `requests` (com preservação do JSON bruto em `dados/`)
-- **Tratamento e Qualidade:** `pandas` (validação de tipos, cobertura de 30 dias e preservação de nulos)
-- **Armazenamento e Análise:** DuckDB + SQL (tabela única `clima_diario` com chave composta `cidade, data`)
-- **Visualização:** Streamlit (3 cartões de KPIs, 2 gráficos diários e tabela de consulta)
+## Como Executar o Projeto Localmente
 
-## Recorte e Limitações
-- **Localidade:** Cândido Mota, SP (`-22.7464`, `-50.3869`) | **Período:** `01/10/2026` a `30/10/2026` (30 dias).
-- **Limitações:** Dados provenientes de modelos de reanálise em grade espacial (não substituem estações meteorológicas locais na propriedade) e representam diagnóstico histórico retrospectivo, sem caráter de previsão do tempo.
+1. **Clonar o repositório:**
+```bash
+git clone [https://github.com/White-TM/ProjetoIntegradorClimatico.git](https://github.com/White-TM/ProjetoIntegradorClimatico.git)
+cd ProjetoIntegradorClimatico
+```
+
+2. **Criar e ativar o ambiente virtual Python:**
+```bash
+python -m venv venv
+# Windows:
+venv\Scripts\activate
+# Linux ou macOS:
+source venv/bin/activate
+```
+
+3. **Instalar as dependências:**
+```bash
 pip install -r requirements.txt
+```
+
+4. **Executar a coleta, o banco de dados e o dashboard:**
+```bash
 python coleta.py
 python banco.py
 streamlit run app.py
+```
+
+## Cuidados Éticos e Limitações
+- Os registros provêm de modelos atmosféricos de reanálise em grade espacial (API Histórica Open-Meteo / ERA5), não substituindo medições de estações físicas locais ou boletins oficiais de previsão do tempo.
+- Nenhum dado pessoal ou cadastral da comunidade é coletado ou armazenado (conformidade com a LGPD — Lei nº 13.709/2018).
+
